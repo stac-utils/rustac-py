@@ -93,7 +93,7 @@ jobs:
         run: |
           curl -L -o libduckdb-windows-amd64.zip https://github.com/duckdb/duckdb/releases/download/v${{ env.duckdb-version }}/libduckdb-windows-amd64.zip
           mkdir -p opt/duckdb
-          unzip libduckdb-windows-amd64.zip -d opt/duckdb
+          7z x libduckdb-windows-amd64.zip -oopt/duckdb
           echo "${{ github.workspace }}\opt\duckdb" >> "$GITHUB_PATH"
       - name: Sync
         run: uv sync
