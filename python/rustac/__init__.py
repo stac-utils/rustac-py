@@ -10,6 +10,7 @@ __all__ = [
     "DuckdbClient",
     "GeoparquetWriter",
     "RustacError",
+    "SourceFormat",
     "collection_from_id_and_items",
     "exceptions",
     "from_arrow",

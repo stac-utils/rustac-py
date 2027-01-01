@@ -9,7 +9,7 @@ import pytest
 import rustac
 from geopandas import GeoDataFrame
 from pytest_httpserver import HTTPServer
-from rustac import DuckdbClient, RustacError
+from rustac import DuckdbClient, RustacError, SourceFormat
 from werkzeug import Request, Response
 
 
@@ -321,3 +321,68 @@ def test_search_filter_and_fields(client: DuckdbClient) -> None:
         fields="+id",
     )
     assert len(items) == 50
+
+
+def test_source_format_equality() -> None:
+    assert SourceFormat.PARQUET == SourceFormat.PARQUET
+    assert SourceFormat.ICEBERG == SourceFormat.ICEBERG
+    assert SourceFormat.PARQUET != SourceFormat.ICEBERG
+
+
+def test_source_format_parquet() -> None:
+    client = DuckdbClient(source_format=SourceFormat.PARQUET)
+    items = client.search("data/extended-item.parquet")
+    assert len(items) == 1
+
+
+def test_iceberg_no_install_raises() -> None:
+    with pytest.raises(ValueError, match="install_extensions=False"):
+        DuckdbClient(source_format=SourceFormat.ICEBERG, install_extensions=False)
+
+
+def test_iceberg_search() -> None:
+    client = DuckdbClient(source_format=SourceFormat.ICEBERG)
+    items = client.search("data/hls-iceberg/metadata/v1.metadata.json")
+    assert len(items) == 5
+    for item in items:
+        assert item["id"]
+        assert item["collection"]
+        assert item["geometry"]["type"] == "Polygon"
+        assert item["properties"]["datetime"]
+
+    # Spatial filters exercise Iceberg WKB geometry handling
+    filtered = client.search(
+        "data/hls-iceberg/metadata/v1.metadata.json",
+        intersects=items[0]["geometry"],
+    )
+    assert len(filtered) >= 1
+    assert any(item["id"] == items[0]["id"] for item in filtered)
+
+    collections = client.get_collections("data/hls-iceberg/metadata/v1.metadata.json")
+    bbox = collections[0]["extent"]["spatial"]["bbox"][0]
+    bbox_filtered = client.search(
+        "data/hls-iceberg/metadata/v1.metadata.json",
+        bbox=bbox,
+    )
+    assert len(bbox_filtered) == 5
+
+
+def test_iceberg_get_collections() -> None:
+    client = DuckdbClient(source_format=SourceFormat.ICEBERG)
+    collections = client.get_collections("data/hls-iceberg/metadata/v1.metadata.json")
+    assert len(collections) >= 1
+    spatial_bbox = collections[0]["extent"]["spatial"]["bbox"]
+    assert len(spatial_bbox) >= 1
+    assert len(spatial_bbox[0]) == 4
+
+
+def test_iceberg_search_to_arrow() -> None:
+    pytest.importorskip("arro3.core")
+    client = DuckdbClient(source_format=SourceFormat.ICEBERG)
+    table = client.search_to_arrow("data/hls-iceberg/metadata/v1.metadata.json")
+    assert table is not None
+    data_frame = GeoDataFrame.from_arrow(table)
+    assert len(data_frame) == 5
+    assert data_frame.geometry.notna().all()
+    item_collection = rustac.from_arrow(data_frame.to_arrow())
+    assert len(item_collection["features"]) == 5

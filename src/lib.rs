@@ -29,6 +29,7 @@ fn rustac(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     m.add_class::<api::ApiClient>()?;
     m.add_class::<duckdb::DuckdbClient>()?;
+    m.add_class::<duckdb::SourceFormat>()?;
     m.add_class::<geoparquet::GeoparquetWriter>()?;
 
     m.add_function(wrap_pyfunction!(arrow::from_arrow, m)?)?;

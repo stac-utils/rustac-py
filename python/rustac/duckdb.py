@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from rustac.rustac import DuckdbClient as _RustDuckdbClient
+from rustac.rustac import SourceFormat
 
 
 def _detect_extension_directory() -> Path | None:
@@ -31,6 +32,7 @@ class DuckdbClient(_RustDuckdbClient):
         extensions: list[str] | None = None,
         install_extensions: bool = True,
         use_hive_partitioning: bool = False,
+        source_format: SourceFormat = SourceFormat.PARQUET,
     ) -> None:
         """Creates a new duckdb client.
 
@@ -41,9 +43,12 @@ class DuckdbClient(_RustDuckdbClient):
             extensions: A list of extensions to LOAD on client initialization.
             install_extensions: Whether to install the required extensions on
                 client initialization. Forced to `False` when the bundled
-                extensions are detected.
+                extensions are detected. Cannot be `False` when `source_format`
+                is `SourceFormat.ICEBERG`.
             use_hive_partitioning: Whether to use hive partitioning for
                 geoparquet queries.
+            source_format: The source format to query. Defaults to
+                `SourceFormat.PARQUET`.
         """
         if extension_directory is None:
             detected = _detect_extension_directory()
@@ -55,4 +60,5 @@ class DuckdbClient(_RustDuckdbClient):
             extensions=extensions or [],
             install_extensions=install_extensions,
             use_hive_partitioning=use_hive_partitioning,
+            source_format=source_format,
         )
