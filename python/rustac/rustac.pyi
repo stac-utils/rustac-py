@@ -319,8 +319,21 @@ class ApiClient:
             The STAC collections.
         """
 
+class SourceFormat:
+    """The source format for data queried by a `DuckdbClient`."""
+
+    PARQUET: SourceFormat
+    """Read STAC GeoParquet files."""
+
+    ICEBERG: SourceFormat
+    """Read STAC Iceberg tables.
+
+    For spatial queries on Iceberg tables, use `intersects` or `bbox` rather
+    than CQL2 `filter` expressions on `geometry`.
+    """
+
 class DuckdbClient:
-    """A client for querying stac-geoparquet with DuckDB."""
+    """A client for querying stac-geoparquet or Iceberg with DuckDB."""
 
     def __init__(
         self,
@@ -329,6 +342,7 @@ class DuckdbClient:
         extensions: list[str] | None = None,
         install_extensions: bool = True,
         use_hive_partitioning: bool = False,
+        source_format: SourceFormat = SourceFormat.PARQUET,
     ) -> None:
         """Creates a new duckdb client.
 
@@ -336,7 +350,9 @@ class DuckdbClient:
             extension_directory: A non-standard extension directory to use.
             extensions: A list of extensions to LOAD on client initialization.
             install_extensions: Whether to install the required extensions on client initialization.
+                Cannot be `False` when `source_format` is `SourceFormat.ICEBERG`.
             use_hive_partitioning: Whether to use hive partitioning for geoparquet queries.
+            source_format: The source format to query. Defaults to `SourceFormat.PARQUET`.
         """
 
     def execute(self, sql: str, params: list[str] | None = None) -> int:

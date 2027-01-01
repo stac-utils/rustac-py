@@ -8,6 +8,8 @@ description: Query stac-geoparquet with DuckDB
 
 DuckDB requires the **spatial**, **icu**, and **parquet** extensions.
 By default, `DuckdbClient` downloads these at runtime via `INSTALL`.
+When `source_format=SourceFormat.ICEBERG` is set, DuckDB also installs and loads the **iceberg** extension lazily (which is not compatible with `install_extensions=False`).
+For spatial queries on Iceberg tables, use the `intersects` or `bbox` arguments rather than CQL2 `filter` expressions on `geometry`, because upstream `stac-duckdb` stores Iceberg geometry as WKB `BLOB` and only wraps it for `intersects` and `bbox`.
 
 To skip the runtime download, install the **rustac-duckdb-extensions** package, which ships pre-built extension binaries:
 
@@ -42,3 +44,5 @@ blocks that loop until the method returns. Use a worker thread when calling them
 ## API
 
 ::: rustac.DuckdbClient
+
+::: rustac.SourceFormat

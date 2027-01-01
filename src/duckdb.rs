@@ -5,7 +5,7 @@ use crate::{
 use duckdb::Connection;
 use pyo3::{
     IntoPyObjectExt,
-    exceptions::PyException,
+    exceptions::{PyException, PyValueError},
     prelude::*,
     types::{PyDict, PyList},
 };
@@ -15,19 +15,42 @@ use std::{path::PathBuf, sync::Mutex};
 
 const REQUIRED_EXTENSIONS: [&str; 3] = ["spatial", "icu", "parquet"];
 
+#[pyclass(eq, from_py_object, rename_all = "SCREAMING_SNAKE_CASE")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceFormat {
+    Parquet,
+    Iceberg,
+}
+
+impl From<SourceFormat> for stac_duckdb::SourceFormat {
+    fn from(value: SourceFormat) -> Self {
+        match value {
+            SourceFormat::Parquet => Self::Parquet,
+            SourceFormat::Iceberg => Self::Iceberg,
+        }
+    }
+}
+
 #[pyclass(frozen, subclass)]
 pub struct DuckdbClient(Mutex<Client>);
 
 #[pymethods]
 impl DuckdbClient {
     #[new]
-    #[pyo3(signature = (*, extension_directory=None, extensions=Vec::new(), install_extensions=true, use_hive_partitioning=false))]
+    #[pyo3(signature = (*, extension_directory=None, extensions=Vec::new(), install_extensions=true, use_hive_partitioning=false, source_format=SourceFormat::Parquet))]
     fn new(
         extension_directory: Option<PathBuf>,
         extensions: Vec<String>,
         install_extensions: bool,
         use_hive_partitioning: bool,
+        source_format: SourceFormat,
     ) -> Result<DuckdbClient> {
+        if !install_extensions && source_format == SourceFormat::Iceberg {
+            return Err(PyValueError::new_err(
+                "install_extensions=False is not supported with SourceFormat.ICEBERG",
+            )
+            .into());
+        }
         let connection = Connection::open_in_memory()?;
         if let Some(extension_directory) = extension_directory {
             connection.execute(
@@ -48,6 +71,9 @@ impl DuckdbClient {
         }
         let mut client = Client::from(connection);
         client.use_hive_partitioning = use_hive_partitioning;
+        if source_format != SourceFormat::Parquet {
+            client.set_source_format(source_format.into())?;
+        }
         Ok(DuckdbClient(Mutex::new(client)))
     }
 
